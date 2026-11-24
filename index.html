@@ -245,6 +245,19 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 .solcard .cmb{font-size:13px;margin:4px 0}
 .solcard .btnrow{margin-top:8px}
 .estado-p{color:#b45309}.estado-a{color:var(--in)}.estado-r{color:var(--out)}
+/* Celular: cabecera compacta (logo al lado del título) y pestañas que se desvanecen a la derecha */
+@media (max-width:600px){
+  header.top{gap:10px}
+  .brand{flex-wrap:nowrap;gap:10px}
+  .logo{height:36px}
+  h1{font-size:18px}
+  .brand .sub{font-size:12px;line-height:1.3}
+  header.top .btnrow{width:100%;gap:6px}
+  header.top .btnrow .pill,header.top .btnrow .btn{font-size:12.5px}
+  .tabs{scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{padding:9px 11px;font-size:14px}
+}
 </style>
 </head>
 <body>
