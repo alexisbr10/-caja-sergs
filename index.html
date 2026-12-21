@@ -339,6 +339,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       <label for="gHasta">Hasta<input type="date" id="gHasta"></label>
       <label for="gCaja">Caja<select id="gCaja"><option value="">Todas</option></select></label>
       <label for="gMetodo">Método de pago<select id="gMetodo"><option value="">Todos</option><option>Efectivo</option><option>Yape</option><option>Plin</option><option>Transferencia</option><option>Tarjeta</option></select></label>
+      <label for="gBanco">Banco<select id="gBanco"></select></label>
       <label for="gCat">Categoría<select id="gCat"><option value="">Todas</option></select></label>
       <label for="gObra">Obra / proyecto<select id="gObra"><option value="">Todas</option></select></label>
     </div>
@@ -413,6 +414,9 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
               <select id="fMoneda"><option value="PEN">PEN (S/)</option><option value="USD">USD ($)</option></select>
             </label>
           </div>
+          <label for="fBanco" id="wBanco">Banco (opcional)
+            <select id="fBanco"></select>
+          </label>
           <div class="row2" id="wClas">
             <label for="fCat">Categoría<select id="fCat"></select></label>
             <label for="fObra">Obra / proyecto<select id="fObra"></select></label>
@@ -691,6 +695,8 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   var empresa={nombre:'S&A SERGS SAC',ruc:'',direccion:'',correo:'',telefono:''};
   var vista='movimientos',editId=null,editDraft='';
   var CAJA_DEF='Caja principal', SIM={PEN:'S/',USD:'$'};
+  /* Cuentas bancarias de la empresa: al elegir una, la moneda se pone sola. */
+  var BANCOS=[{n:'BCP Soles',m:'PEN'},{n:'BBVA Soles',m:'PEN'},{n:'BBVA Dólares',m:'USD'},{n:'Interbank Soles',m:'PEN'},{n:'Interbank Dólares',m:'USD'}];
   var $=function(id){return document.getElementById(id)};
 
   /* ---------- utilidades ---------- */
@@ -709,6 +715,12 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function setMsg(el,t,err){el.textContent=t||'';el.className='msg'+(err?' err':'')}
 
   $('fFecha').value=ahoraLocal();
+  $('fBanco').innerHTML='<option value="">Sin banco (efectivo u otro)</option>'+BANCOS.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
+  $('gBanco').innerHTML='<option value="">Todos</option><option value="__sin">Sin banco</option>'+BANCOS.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
+  $('fBanco').addEventListener('change',function(){
+    var b=BANCOS.find(function(x){return x.n===$('fBanco').value});
+    if(b){$('fMoneda').value=b.m;$('fMoneda').dispatchEvent(new Event('change'));if($('fMetodo').value==='Efectivo')$('fMetodo').value='Transferencia'}
+  });
   $('gDesde').value=hoyISO().slice(0,8)+'01'; $('gHasta').value=hoyISO();
 
   /* ---------- cajas ---------- */
@@ -835,11 +847,12 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function filtroBase(o){
     o=o||{};
     var d=o.desde!==undefined?o.desde:$('gDesde').value, h=o.hasta!==undefined?o.hasta:$('gHasta').value;
-    var c=$('gCaja').value, me=$('gMetodo').value, ca=$('gCat').value, ob=$('gObra').value;
+    var c=$('gCaja').value, me=$('gMetodo').value, bn=$('gBanco').value, ca=$('gCat').value, ob=$('gObra').value;
     return movs.filter(function(m){
       var f=(m.fecha||'').slice(0,10);
       if(d&&f<d)return false; if(h&&f>h)return false;
       if(c&&m.caja!==c)return false; if(me&&m.metodo!==me)return false;
+      if(bn){if(bn==='__sin'){if(m.banco)return false}else if(m.banco!==bn)return false}
       if(ca){if(ca==='__sin'){if(m.categoria)return false}else if(m.categoria!==ca)return false}
       if(ob){if(ob==='__sin'){if(m.obra)return false}else if(m.obra!==ob)return false}
       return true;
@@ -909,7 +922,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     else if(!d&&!h)act='todo'; else if(h===hoy){if(d===hoy)act='hoy';else if(d===addDays(hoy,-6))act='7';else if(d===hoy.slice(0,8)+'01')act='mes';else if(d===hoy.slice(0,5)+'01-01')act='anio'}
     document.querySelectorAll('[data-preset]').forEach(function(b){b.setAttribute('aria-pressed',b.getAttribute('data-preset')===act?'true':'false')});
   }
-  ['gDesde','gHasta','gCaja','gMetodo','gCat','gObra','xTipo'].forEach(function(id){$(id).addEventListener('change',render)});
+  ['gDesde','gHasta','gCaja','gMetodo','gBanco','gCat','gObra','xTipo'].forEach(function(id){$(id).addEventListener('change',render)});
   $('xBuscar').addEventListener('input',render);
 
   /* ---------- render principal ---------- */
@@ -999,7 +1012,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     return '<tr class="'+(m.anulado?'anul':'')+'"><td class="num" style="white-space:nowrap">'+esc(fechaBonita(m.fecha))+'</td>'+
       '<td>'+badge(m)+'<strong>'+esc(m.concepto)+'</strong>'+(m.ejemplo?'<span class="tag">ejemplo</span>':'')+(m.anulado?'<span class="tag">anulado</span>':'')+(m.categoria?'<span class="tag cat">'+esc(m.categoria)+'</span>':'')+(m.obra?'<span class="tag obra">'+esc(m.obra)+'</span>':'')+(cer?'<span class="tag cerr">mes cerrado</span>':'')+
         (det?'<div class="who">'+det+'</div>':'')+com+(quien?'<div class="who">Registró: '+esc(quien)+'</div>':'')+'</td>'+
-      '<td>'+esc(m.caja)+'<div class="who">'+esc(m.metodo)+tc+'</div></td>'+
+      '<td>'+esc(m.caja)+'<div class="who">'+esc(m.metodo)+(m.banco?' · '+esc(m.banco):'')+tc+'</div></td>'+
       '<td class="r num">'+ent+'</td><td class="r num">'+sal+'</td><td class="act" style="white-space:nowrap">'+acts+'</td></tr>';
   }
   $('filas').addEventListener('input',function(e){if(e.target.id==='cEdit')editDraft=e.target.value});
@@ -1039,7 +1052,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function tipoSel(){return document.querySelector('input[name=tipo]:checked').value}
   function modoForm(){
     var tr=tipoSel()==='traspaso';
-    $('wCajaDest').hidden=!tr; $('wConcepto').hidden=tr; $('wDest').hidden=tr; $('wComp').hidden=tr;
+    $('wCajaDest').hidden=!tr; $('wConcepto').hidden=tr; $('wDest').hidden=tr; $('wComp').hidden=tr; $('wBanco').hidden=tr;
     $('lblCaja').textContent=tr?'Caja origen':'Caja';
     $('wClas').hidden=tr; $('wFoto').hidden=tr||!window.CajaStorage;
     $('fConcepto').required=!tr; $('btnGuardar').textContent=tr?'Registrar traspaso':'Guardar movimiento';
@@ -1061,6 +1074,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       importe:importe, creado:Date.now(), anulado:false
     };
     var com=$('fComent').value.trim(); if(com)base.comentario=com;
+    if(tipo!=='traspaso'&&$('fBanco').value)base.banco=$('fBanco').value;
     if(base.moneda==='USD'&&$('fTC').value)base.tc=parseFloat($('fTC').value);
     if(miId)base.uid=miId;
     if(mesCerrado(base.fecha)){setMsg(msg,'El mes de '+nombreMes(base.fecha.slice(0,7))+' está cerrado. Cambia la fecha o pide al administrador que lo reabra.',true);return}
@@ -1069,7 +1083,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       confirmBajo=false;
       setMsg(msg,tipo==='traspaso'?'Traspaso registrado.':'Movimiento guardado.');
       $('fConcepto').value='';$('fDest').value='';$('fComp').value='';$('fImporte').value='';$('fComent').value='';$('fFecha').value=ahoraLocal();
-      $('fCat').value='';$('fObra').value='';$('fFoto').value='';$('fFotoPrev').hidden=true;
+      $('fCat').value='';$('fObra').value='';$('fBanco').value='';$('fFoto').value='';$('fFotoPrev').hidden=true;
     };
     var err=function(er){setMsg(msg,er&&er.code==='mes_cerrado'?'Ese mes está cerrado. Pide al administrador que lo reabra.':er&&er.code==='invalid_argument'?'No tienes permiso para registrar movimientos.':er&&er.foto?'No se pudo subir la foto. Intenta de nuevo o guarda sin foto.':'No se pudo guardar. Intenta de nuevo.',true)};
     if(tipo!=='entrada'){
@@ -1540,9 +1554,9 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function etiquetaTipo(m){return m.traspaso?(m.tipo==='entrada'?'Traspaso recibido':'Traspaso enviado'):m.ajuste?'Ajuste de arqueo':(m.tipo==='entrada'?'Entrada':'Salida')}
   $('btnCsv').addEventListener('click',function(){
     var lista=filtrados(),b=this,old=b.textContent;
-    var head=['Fecha','Tipo','Caja','Concepto','Categoría','Obra','Origen/Destino','Comprobante','Método','Moneda','Importe','Tipo de cambio','Comentario','Estado'];
+    var head=['Fecha','Tipo','Caja','Concepto','Categoría','Obra','Origen/Destino','Comprobante','Método','Banco','Moneda','Importe','Tipo de cambio','Comentario','Estado'];
     var filas=lista.map(function(m){
-      return [fechaBonita(m.fecha),etiquetaTipo(m),m.caja||'',m.concepto||'',m.categoria||'',m.obra||'',m.destinatario||'',m.comprobante||'',m.metodo||'',m.moneda||'',Number(m.importe),m.tc?Number(m.tc):'',m.comentario||'',m.anulado?'Anulado':'Activo'];
+      return [fechaBonita(m.fecha),etiquetaTipo(m),m.caja||'',m.concepto||'',m.categoria||'',m.obra||'',m.destinatario||'',m.comprobante||'',m.metodo||'',m.banco||'',m.moneda||'',Number(m.importe),m.tc?Number(m.tc):'',m.comentario||'',m.anulado?'Anulado':'Activo'];
     });
     function csv(){
       var q=function(v){v=String(v==null?'':v);return '"'+v.replace(/"/g,'""')+'"'};
@@ -1551,13 +1565,13 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     }
     function xlsx(){
       var wb=new ExcelJS.Workbook(),ws=wb.addWorksheet('Movimientos');
-      ws.columns=head.map(function(h,i){return {header:h,key:'c'+i,width:[18,16,18,24,16,16,28,16,14,9,14,14,34,10][i]}});
+      ws.columns=head.map(function(h,i){return {header:h,key:'c'+i,width:[18,16,18,24,16,16,28,16,14,18,9,14,14,34,10][i]}});
       filas.forEach(function(r){ws.addRow(r)});
       var hr=ws.getRow(1);hr.font={name:'Arial',bold:true,color:{argb:'FFFFFFFF'}};
       hr.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FF1C5CAB'}};
       hr.alignment={vertical:'middle',wrapText:true};
       ws.eachRow(function(row,n){if(n>1)row.font={name:'Arial'}});
-      ws.getColumn(11).numFmt='#,##0.00';ws.getColumn(12).numFmt='#,##0.000';
+      ws.getColumn(12).numFmt='#,##0.00';ws.getColumn(13).numFmt='#,##0.000';
       ws.views=[{state:'frozen',ySplit:1}];
       ws.autoFilter={from:{row:1,column:1},to:{row:1,column:head.length}};
       return wb.xlsx.writeBuffer().then(function(buf){return new Blob([buf],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})});
@@ -1610,7 +1624,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
         var k=m.moneda==='USD'?'USD':'PEN',sg=m.tipo==='entrada'?1:-1;
         if(neutro(m))tN[k]+=sg*m.importe;else if(m.tipo==='entrada')tIn[k]+=m.importe;else tOut[k]+=m.importe;
         var conc=(neutro(m)?'['+etiquetaTipo(m)+'] ':'')+(m.concepto||'')+(m.comentario?'\nNota: '+m.comentario:'');
-        return [fechaBonita(m.fecha),conc,[m.destinatario,m.comprobante].filter(Boolean).join(' · '),m.caja||'',m.metodo||'',m.categoria||'',m.obra||'',k,
+        return [fechaBonita(m.fecha),conc,[m.destinatario,m.comprobante].filter(Boolean).join(' · '),m.caja||'',(m.metodo||'')+(m.banco?'\n'+m.banco:''),m.categoria||'',m.obra||'',k,
           m.tipo==='entrada'?pnum(m.importe):'',m.tipo==='salida'?pnum(m.importe):''];
       });
       var foot=[[{content:verSaldo?'TOTAL S/ (sin traspasos ni ajustes)':'TOTAL GASTOS S/',colSpan:7},'PEN',verSaldo?pnum(tIn.PEN):'',pnum(tOut.PEN)]];
