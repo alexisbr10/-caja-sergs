@@ -1714,8 +1714,9 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     }
     function ejeY(x,y,w,h,e){
       fnt(7);col(T2);doc.setLineWidth(.15);doc.setDrawColor(GR[0],GR[1],GR[2]);
-      for(var v=e.lo;v<=e.hi+1e-9;v+=e.st){var yy=y+h-(v-e.lo)/(e.hi-e.lo)*h;doc.line(x,yy,x+w,yy);doc.text(compact(v),x-1.5,yy+1,{align:'right'})}
+      for(var v=e.lo;v<=e.hi+1e-9;v+=e.st){var yy=y+h-(v-e.lo)/(e.hi-e.lo)*h;doc.line(x,yy,x+w,yy);doc.text(smilEje(v),x-1.5,yy+1,{align:'right'})}
     }
+    function smilEje(v){var a=Math.abs(v),t=a>=1e6?(a/1e6).toFixed(1).replace(/\.0$/,'')+' M':a>=1000?Math.round(a/1000)+' mil':String(Math.round(a));return (v<0?'- ':'')+'S/ '+t}
     function xLabels(x,w,y,labels){
       fnt(6.8);col(T2);var n=labels.length,sw=w/n,cada=Math.max(1,Math.ceil(n/(w/16)));
       labels.forEach(function(l,i){if(i%cada===0||i===n-1)doc.text(l,x+sw*i+sw/2,y,{align:'center'})});
@@ -1745,7 +1746,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     /* Gráfico 1: ingresos y egresos */
     y=titulo('Flujo de caja: ingresos y egresos por '+(modo==='dia'?'día':modo),'Soles. No incluye traspasos entre cajas.',y);
     leyenda([['Ingresos',AZ],['Egresos',NA]],W-M-46,y-8);
-    var gx=M+12,gw=CW-12,gh=52,maxB=0;claves.forEach(function(k){maxB=Math.max(maxB,bI[k],bE[k])});
+    var gx=M+15,gw=CW-15,gh=52,maxB=0;claves.forEach(function(k){maxB=Math.max(maxB,bI[k],bE[k])});
     var e1=escala(maxB||1);ejeY(gx,y,gw,gh,e1);
     var n=claves.length||1,sw=gw/n,bw=Math.min(7,sw*0.36);
     claves.forEach(function(k,i){var cx=gx+sw*i+sw/2;
@@ -1754,24 +1755,60 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     xLabels(gx,gw,y+gh+4,claves.map(etiq));
     y+=gh+11;
 
-    /* Gráfico 2: saldo acumulado (soles) */
-    y=titulo('Saldo acumulado en caja','Soles, al cierre de cada '+(modo==='dia'?'día':modo)+'.',y);
-    var cajaF=$('gCaja').value,sIni=0;
-    movs.forEach(function(m){if(m.anulado||(m.moneda||'PEN')!=='PEN'||(cajaF&&m.caja!==cajaF))return;if(desde&&m.fecha.slice(0,10)<desde)sIni+=m.tipo==='entrada'?m.importe:-m.importe});
+    /* Gráfico 2: saldo acumulado (soles) + puente de caja, con lectura en una frase */
+    var cajaF=$('gCaja').value,sIni=0,pI=0,pE=0,pO=0;
+    function cuenta(m){return !m.anulado&&(m.moneda||'PEN')==='PEN'&&(!cajaF||m.caja===cajaF)}
+    movs.forEach(function(m){if(!cuenta(m))return;if(desde&&m.fecha.slice(0,10)<desde)sIni+=m.tipo==='entrada'?m.importe:-m.importe});
     var dlt={};claves.forEach(function(k){dlt[k]=0});
-    movs.forEach(function(m){if(m.anulado||(m.moneda||'PEN')!=='PEN'||(cajaF&&m.caja!==cajaF))return;var f=m.fecha.slice(0,10);if(hasta&&f>hasta)return;if(desde&&f<desde)return;var k=clave(f);if(k in dlt)dlt[k]+=m.tipo==='entrada'?m.importe:-m.importe});
-    var acc=sIni,ser=claves.map(function(k){acc+=dlt[k];return acc});
-    var lo=Math.min.apply(null,ser.concat([sIni])),hi=Math.max.apply(null,ser.concat([sIni])),e2=escala(hi,lo),lh=40;
-    ejeY(gx,y,gw,lh,e2);
+    movs.forEach(function(m){if(!cuenta(m))return;var f=m.fecha.slice(0,10);if(hasta&&f>hasta)return;if(desde&&f<desde)return;var k=clave(f);if(!(k in dlt))return;
+      var v=m.tipo==='entrada'?m.importe:-m.importe;dlt[k]+=v;if(neutro(m))pO+=v;else if(v>0)pI+=v;else pE-=v});
+    var acc=sIni,ser=claves.map(function(k){acc+=dlt[k];return acc}),sFin=ser.length?ser[ser.length-1]:sIni,dif=sFin-sIni;
+    var iMax=0,iMin=0;ser.forEach(function(v,i){if(v>ser[iMax])iMax=i;if(v<ser[iMin])iMin=i});
+    function smil(v){var a=Math.abs(v),t=a>=1e6?(a/1e6).toFixed(1).replace(/\.0$/,'')+' M':a>=1000?Math.round(a/1000)+' mil':String(Math.round(a));return (v<0?'- ':'')+'S/ '+t}
+    function sfull(v){return (v<0?'- ':'')+'S/ '+pnum(Math.abs(v))}
+    var fIni=desde?dmy(desde):'',fFin=hasta?dmy(hasta):'',un=modo==='dia'?'día':modo;
+    y=titulo('Saldo acumulado en caja (soles)','Cómo estaba la caja al cierre de cada '+un+'.',y);
+    /* lectura en una frase */
+    doc.setFillColor(240,245,252);doc.roundedRect(M,y-1,CW,11,1.5,1.5,'F');fnt(8.2);col(TX);
+    var frase='La caja empezó el '+fIni+' con S/ '+pnum(sIni)+' y cerró el '+fFin+' con S/ '+pnum(sFin)+': '+(dif>=0?'subió':'bajó')+' S/ '+pnum(Math.abs(dif))+(sIni>0?' ('+(dif>=0?'+':'-')+Math.round(Math.abs(dif)/sIni*100)+'%)':'')+'.';
+    var frase2=ser.length>1?'Lo más alto: S/ '+pnum(ser[iMax])+' el '+etiq(claves[iMax])+'.   Lo más bajo: S/ '+pnum(ser[iMin])+' el '+etiq(claves[iMin])+'.':'';
+    doc.text(frase,M+3,y+3.4);fnt(7.5);col(T2);if(frase2)doc.text(frase2,M+3,y+7.6);
+    y+=19;
+    /* línea (izquierda) */
+    var lw1=CW*0.62-12,lh=44,serAll=ser.concat([sIni]),e2=escala(Math.max.apply(null,serAll),Math.min.apply(null,serAll));
+    fnt(7);col(T2);doc.setLineWidth(.15);doc.setDrawColor(GR[0],GR[1],GR[2]);
+    for(var v=e2.lo;v<=e2.hi+1e-9;v+=e2.st){var yy=y+lh-(v-e2.lo)/(e2.hi-e2.lo)*lh;doc.line(gx,yy,gx+lw1,yy);doc.text(smil(v),gx-1.5,yy+1,{align:'right'})}
     function py(v){return y+lh-(v-e2.lo)/(e2.hi-e2.lo)*lh}
-    if(e2.lo<0){doc.setDrawColor(150);doc.setLineWidth(.3);doc.line(gx,py(0),gx+gw,py(0))}
+    var sw2=lw1/(claves.length||1),pts=[[gx,py(sIni)]].concat(ser.map(function(v,i){return [gx+sw2*i+sw2/2,py(v)]}));
+    if(pts.length>1){/* área suave bajo la línea */
+      var base=py(Math.max(e2.lo,0)),seg=[];for(var i=1;i<pts.length;i++)seg.push([pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]]);
+      seg.push([0,base-pts[pts.length-1][1]]);seg.push([pts[0][0]-pts[pts.length-1][0],0]);
+      doc.setFillColor(226,236,250);doc.lines(seg,pts[0][0],pts[0][1],[1,1],'F',true)}
+    if(e2.lo<0){doc.setDrawColor(150);doc.setLineWidth(.3);doc.line(gx,py(0),gx+lw1,py(0))}
     doc.setDrawColor(BR[0],BR[1],BR[2]);doc.setLineWidth(.6);
-    var pts=ser.map(function(v,i){return [gx+sw*i+sw/2,py(v)]});
     for(var i=1;i<pts.length;i++)doc.line(pts[i-1][0],pts[i-1][1],pts[i][0],pts[i][1]);
-    if(pts.length){var u=pts[pts.length-1];doc.setFillColor(255,255,255);doc.circle(u[0],u[1],1.3,'F');doc.setFillColor(BR[0],BR[1],BR[2]);doc.circle(u[0],u[1],1,'F');
-      fnt(7.5,true);col(TX);var lt=(hasta?'Al '+dmy(hasta)+': ':'')+'S/ '+pnum(ser[ser.length-1]),ltw=doc.getTextWidth(lt),ly=u[1]>y+8?u[1]-3.5:u[1]+5.5,lxr=Math.min(u[0]+ltw/2,W-M);
-      doc.setFillColor(255,255,255);doc.rect(lxr-ltw-1,ly-3,ltw+2,4,'F');doc.text(lt,lxr,ly,{align:'right'})}
-    xLabels(gx,gw,y+lh+4,claves.map(etiq));
+    function marca(i,txt,arriba){if(!pts[i])return;var u=pts[i];doc.setFillColor(255,255,255);doc.circle(u[0],u[1],1.3,'F');doc.setFillColor(BR[0],BR[1],BR[2]);doc.circle(u[0],u[1],.95,'F');
+      fnt(6.8,true);col(TX);var tw2=doc.getTextWidth(txt),ly=arriba?u[1]-2.6:u[1]+4.4,lx=Math.max(gx+tw2/2,Math.min(u[0],gx+lw1-tw2/2));
+      doc.setFillColor(255,255,255);doc.rect(lx-tw2/2-.8,ly-2.6,tw2+1.6,3.4,'F');doc.text(txt,lx,ly,{align:'center'})}
+    var hechos={};function m1(i,t,a){if(hechos[i])return;hechos[i]=1;marca(i,t,a)}
+    if(pts.length){m1(pts.length-1,'Cierre '+sfull(sFin),true);m1(0,'Inicio '+sfull(sIni),sIni>=(ser[0]||0));
+      if(ser.length>2){m1(iMax+1,'Máx. '+sfull(ser[iMax]),true);m1(iMin+1,'Mín. '+sfull(ser[iMin]),false)}}
+    xLabels(gx,lw1,y+lh+4,claves.map(etiq));
+    /* puente de caja (derecha): inicio + ingresos - egresos ± traspasos/ajustes = cierre */
+    var bx=gx+lw1+12,bwT=W-M-bx,pasos=[['Inicio',0,sIni,BR],['Ingresos',sIni,sIni+pI,AZ],['Egresos',sIni+pI,sIni+pI-pE,NA]];
+    if(Math.abs(pO)>0.004)pasos.push(['Ajustes',sIni+pI-pE,sIni+pI-pE+pO,[150,150,150]]);
+    pasos.push(['Cierre',0,sFin,BR]);
+    var vals=[];pasos.forEach(function(p){vals.push(p[1],p[2])});var vmx=Math.max.apply(null,vals),vmn=Math.min.apply(null,vals),e3={lo:Math.min(0,vmn),hi:vmx+(vmx-Math.min(0,vmn))*0.14};
+    function qy(v){return y+lh-(v-e3.lo)/(e3.hi-e3.lo)*lh}
+    fnt(8,true);col(TX);doc.text('¿Por qué cambió?',bx,y-5);fnt(6.6);col(T2);doc.text('Solo cuentas en soles.',bx,y-1.6);
+    doc.setDrawColor(GR[0],GR[1],GR[2]);doc.setLineWidth(.15);doc.line(bx,qy(Math.max(0,e3.lo)),bx+bwT,qy(Math.max(0,e3.lo)));
+    var cw2=bwT/pasos.length,bw3=Math.min(10,cw2*0.62);
+    pasos.forEach(function(p,i){var x0=bx+cw2*i+(cw2-bw3)/2,a=qy(Math.max(p[1],p[2])),z=qy(Math.min(p[1],p[2]));
+      doc.setFillColor(p[3][0],p[3][1],p[3][2]);doc.rect(x0,a,bw3,Math.max(.6,z-a),'F');
+      if(i<pasos.length-1){doc.setDrawColor(170);doc.setLineWidth(.15);doc.setLineDashPattern([.6,.6],0);doc.line(x0+bw3,qy(p[2]),x0+cw2,qy(p[2]));doc.setLineDashPattern([],0)}
+      var mv=p[2]-p[1],lab=(i===0||i===pasos.length-1)?sfull(p[2]):(mv>=0?'+ ':'- ')+pnum(Math.abs(mv));
+      fnt(5.9,true);col(TX);doc.text(lab,x0+bw3/2,a-1.4,{align:'center'});
+      fnt(6.6);col(T2);doc.text(p[0],x0+bw3/2,y+lh+4,{align:'center'})});
     y+=lh+11;
 
     /* Barras horizontales: egresos por categoría y por obra */
@@ -1779,10 +1816,10 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       var r=Object.keys(t).map(function(k){return {n:k,v:t[k]}}).sort(function(a,c){return c.v-a.v});
       if(r.length>7){var o=r.slice(6).reduce(function(a,c){return a+c.v},0);r=r.slice(0,6).concat([{n:'Otros',v:o}])}return r}
     function barrasH(x,y,w,filas,tot){
-      var lw=34,vw=30,bw2=w-lw-vw,max=filas.reduce(function(a,c){return Math.max(a,c.v)},0)||1;
+      var lw=34,vw=36,bw2=w-lw-vw,max=filas.reduce(function(a,c){return Math.max(a,c.v)},0)||1;
       filas.forEach(function(f,i){var yy=y+i*7;fnt(7.5);col(TX);var nm=doc.splitTextToSize(f.n,lw-2)[0];doc.text(nm,x,yy+3.2);
         var ww=Math.max(.8,f.v/max*bw2);doc.setFillColor(NA[0],NA[1],NA[2]);doc.roundedRect(x+lw,yy,ww,4.2,.8,.8,'F');doc.rect(x+lw,yy,Math.min(ww,1),4.2,'F');
-        fnt(7);col(T2);doc.text(compact(f.v)+'  ·  '+Math.round(f.v/(tot||1)*100)+'%',x+lw+ww+1.5,yy+3.2)});
+        fnt(7);col(T2);doc.text('S/ '+pnum(f.v)+'  ·  '+Math.round(f.v/(tot||1)*100)+'%',x+lw+ww+1.5,yy+3.2)});
       return y+filas.length*7;
     }
     if(y>H-70){doc.addPage();y=enc()}
