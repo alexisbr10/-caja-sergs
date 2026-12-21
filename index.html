@@ -695,8 +695,8 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   var empresa={nombre:'S&A SERGS SAC',ruc:'',direccion:'',correo:'',telefono:''};
   var vista='movimientos',editId=null,editDraft='';
   var CAJA_DEF='Caja principal', SIM={PEN:'S/',USD:'$'};
-  /* Cuentas bancarias de la empresa: al elegir una, la moneda se pone sola. */
-  var BANCOS=[{n:'BCP Soles',m:'PEN'},{n:'BBVA Soles',m:'PEN'},{n:'BBVA Dólares',m:'USD'},{n:'Interbank Soles',m:'PEN'},{n:'Interbank Dólares',m:'USD'}];
+  /* Cuentas bancarias de la empresa por moneda. Se guarda solo el nombre del banco; la moneda ya va en el movimiento. */
+  var BANCOS=[{n:'BCP',m:'PEN'},{n:'BBVA',m:'PEN'},{n:'Interbank',m:'PEN'},{n:'BBVA',m:'USD'},{n:'Interbank',m:'USD'}];
   var $=function(id){return document.getElementById(id)};
 
   /* ---------- utilidades ---------- */
@@ -724,7 +724,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     sel.value=lista.some(function(b){return b.n===v})?v:'';
     $('wBanco').hidden=!pideBanco();
   }
-  $('gBanco').innerHTML='<option value="">Todos</option><option value="__sin">Sin banco</option>'+BANCOS.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
+  $('gBanco').innerHTML='<option value="">Todos</option><option value="__sin">Sin banco</option>'+BANCOS.map(function(b){return b.n}).filter(function(n,i,a){return a.indexOf(n)===i}).map(function(n){return '<option>'+esc(n)+'</option>'}).join('');
   $('fMoneda').addEventListener('change',llenarBancos);
   $('fMetodo').addEventListener('change',llenarBancos);
   llenarBancos();
