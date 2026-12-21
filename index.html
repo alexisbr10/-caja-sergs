@@ -414,7 +414,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
               <select id="fMoneda"><option value="PEN">PEN (S/)</option><option value="USD">USD ($)</option></select>
             </label>
           </div>
-          <label for="fBanco" id="wBanco">Banco (opcional)
+          <label for="fBanco" id="wBanco">Banco
             <select id="fBanco"></select>
           </label>
           <div class="row2" id="wClas">
@@ -715,12 +715,19 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function setMsg(el,t,err){el.textContent=t||'';el.className='msg'+(err?' err':'')}
 
   $('fFecha').value=ahoraLocal();
-  $('fBanco').innerHTML='<option value="">Sin banco (efectivo u otro)</option>'+BANCOS.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
+  /* Banco obligatorio: solo se ofrecen las cuentas de la moneda elegida. En efectivo y traspasos no se pide. */
+  function pideBanco(){return tipoSel()!=='traspaso'&&$('fMetodo').value!=='Efectivo'}
+  function llenarBancos(){
+    var mon=$('fMoneda').value,sel=$('fBanco'),v=sel.value;
+    var lista=BANCOS.filter(function(b){return b.m===mon});
+    sel.innerHTML='<option value="">Elegir banco…</option>'+lista.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
+    sel.value=lista.some(function(b){return b.n===v})?v:'';
+    $('wBanco').hidden=!pideBanco();
+  }
   $('gBanco').innerHTML='<option value="">Todos</option><option value="__sin">Sin banco</option>'+BANCOS.map(function(b){return '<option>'+esc(b.n)+'</option>'}).join('');
-  $('fBanco').addEventListener('change',function(){
-    var b=BANCOS.find(function(x){return x.n===$('fBanco').value});
-    if(b){$('fMoneda').value=b.m;$('fMoneda').dispatchEvent(new Event('change'));if($('fMetodo').value==='Efectivo')$('fMetodo').value='Transferencia'}
-  });
+  $('fMoneda').addEventListener('change',llenarBancos);
+  $('fMetodo').addEventListener('change',llenarBancos);
+  llenarBancos();
   $('gDesde').value=hoyISO().slice(0,8)+'01'; $('gHasta').value=hoyISO();
 
   /* ---------- cajas ---------- */
@@ -1052,7 +1059,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function tipoSel(){return document.querySelector('input[name=tipo]:checked').value}
   function modoForm(){
     var tr=tipoSel()==='traspaso';
-    $('wCajaDest').hidden=!tr; $('wConcepto').hidden=tr; $('wDest').hidden=tr; $('wComp').hidden=tr; $('wBanco').hidden=tr;
+    $('wCajaDest').hidden=!tr; $('wConcepto').hidden=tr; $('wDest').hidden=tr; $('wComp').hidden=tr; llenarBancos();
     $('lblCaja').textContent=tr?'Caja origen':'Caja';
     $('wClas').hidden=tr; $('wFoto').hidden=tr||!window.CajaStorage;
     $('fConcepto').required=!tr; $('btnGuardar').textContent=tr?'Registrar traspaso':'Guardar movimiento';
@@ -1068,13 +1075,14 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     var importe=parseFloat($('fImporte').value);
     if(!(importe>0)){setMsg(msg,'Escribe un importe mayor a cero.',true);return}
     importe=Math.round(importe*100)/100;
+    if(pideBanco()&&!$('fBanco').value){setMsg(msg,'Elige el banco ('+($('fMoneda').value==='USD'?'cuentas en dólares':'cuentas en soles')+').',true);$('fBanco').focus();return}
     var caja=$('fCaja').value; if(caja==='__nueva')caja=CAJA_DEF;
     var tipo=tipoSel(), base={
       fecha:$('fFecha').value||ahoraLocal(), metodo:$('fMetodo').value, moneda:$('fMoneda').value,
       importe:importe, creado:Date.now(), anulado:false
     };
     var com=$('fComent').value.trim(); if(com)base.comentario=com;
-    if(tipo!=='traspaso'&&$('fBanco').value)base.banco=$('fBanco').value;
+    if(pideBanco()&&$('fBanco').value)base.banco=$('fBanco').value;
     if(base.moneda==='USD'&&$('fTC').value)base.tc=parseFloat($('fTC').value);
     if(miId)base.uid=miId;
     if(mesCerrado(base.fecha)){setMsg(msg,'El mes de '+nombreMes(base.fecha.slice(0,7))+' está cerrado. Cambia la fecha o pide al administrador que lo reabra.',true);return}
