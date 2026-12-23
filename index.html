@@ -171,28 +171,18 @@ details.card>summary{cursor:pointer;font-weight:600}
 .dtable{overflow-x:auto}
 .dtable table{min-width:480px;font-size:12.5px}
 .note{font-size:12px;color:var(--muted)}
-.bancos{display:grid;gap:10px}
-.bgrupo{display:grid;grid-template-columns:160px 1fr;gap:10px;align-items:stretch}
-.bgrupo .gh{display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--line);padding-right:10px}
-.bgrupo .gh .n{font-size:12.5px;font-weight:600}
-.bgrupo .gh .t{font-size:16px;margin-top:2px;white-space:nowrap}
-.bgrupo .gh .s{font-size:11px;color:var(--muted)}
-.bcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
-.bcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;color:var(--fg)}
-.bcard[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.bcard .n{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
-.bcard .n .mon{font-weight:500;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px}
-.bcard .v{font-size:19px;margin-top:3px}
-.bcard .lbl{font-size:11px;color:var(--muted)}
-.bcard .mv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px;font-size:11.5px;white-space:nowrap}
-.bcard .mv small{display:block;font-size:10.5px;color:var(--muted);font-family:inherit}
-.bcard .mv>span:last-child{text-align:right}
-.bcard .barra{display:flex;height:4px;border-radius:2px;overflow:hidden;background:var(--line);margin-top:5px;gap:2px}
-.bcard .barra i{display:block;height:100%}
-.bcard.neg .v{color:var(--out)}
-.bcard.gris{background:transparent;border-style:dashed}
-.bcard .falta{font-size:11px;color:var(--muted);margin-top:4px;font-style:italic}
-@media (max-width:600px){.bgrupo{grid-template-columns:1fr}.bgrupo .gh{border-right:0;border-bottom:1px solid var(--line);padding:0 0 6px}}
+.btabla{width:100%;min-width:620px;border-collapse:collapse}
+.btabla th{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:bottom}
+.btabla th .sub{text-transform:none;letter-spacing:0;font-weight:400}
+.btabla td{padding:9px 10px;border-bottom:1px solid var(--line);font-size:13.5px}
+.btabla .r{text-align:right}
+.btabla .fuerte{font-weight:600}
+.btabla .falta{font-weight:400;font-style:italic;font-size:12px}
+.btabla tr.bfila{cursor:pointer}
+.btabla tr.bfila:hover td{background:var(--bg)}
+.btabla tr.bfila.sel td{background:var(--accent-bg,rgba(28,92,171,.08))}
+.btabla tr.bfila.sel td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.btabla tr.bsub td{background:var(--bg);font-weight:600;border-bottom:2px solid var(--line)}
 .cajachip.bajo{border-color:var(--out);background:var(--out-bg)}
 .cajachip .alerta{font-size:11px;color:var(--out);font-weight:600;margin-top:2px}
 .tag.cat{background:var(--in-bg);color:var(--in)} .tag.obra{background:var(--tr-bg);color:var(--tr)} .tag.cerr{background:var(--aj-bg);color:var(--aj)}
@@ -819,40 +809,28 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function totalBancos(mon){var corte=corteBancos(),t=0,ok=true;cuentas().forEach(function(c){if(c.m!==mon)return;var ini=saldoIniDe(c);if(ini===null){ok=false;return}
       t+=ini;movs.forEach(function(m){if(esDeCta(m,c)&&(m.fecha||'').slice(0,10)>=corte)t+=m.tipo==='entrada'?m.importe:-m.importe})});return ok?t:null}
   function renderBancos(){
-    var corte=corteBancos(),d=$('gDesde').value,h=$('gHasta').value,caja=$('gCaja').value,sel=$('gBanco').value,selMet=$('gMetodo').value;
-    var enRango=function(m){var f=(m.fecha||'').slice(0,10);return (!d||f>=d)&&(!h||f<=h)&&(!caja||m.caja===caja)};
-    var grupos={PEN:[],USD:[]},faltan=0;
-    cuentas().forEach(function(c){
-      var ini=saldoIniDe(c),mov=0,ei=0,es=0;
-      movs.forEach(function(m){if(!esDeCta(m,c))return;var v=m.tipo==='entrada'?m.importe:-m.importe;
-        if((m.fecha||'').slice(0,10)>=corte)mov+=v;if(enRango(m)){if(v>0)ei+=v;else es-=v}});
-      if(ini===null)faltan++;
-      grupos[c.m].push({c:c,ini:ini,saldo:ini===null?null:ini+mov,mov:mov,ei:ei,es:es});
+    var corte=corteBancos(),sel=$('gBanco').value,selMet=$('gMetodo').value,filas='',faltan=0;
+    ['PEN','USD'].forEach(function(mon){
+      var st={ini:0,ei:0,es:0,act:0},comp=true;
+      cuentas().filter(function(c){return c.m===mon}).forEach(function(c){
+        var ini=saldoIniDe(c),ei=0,es=0;
+        movs.forEach(function(m){if(!esDeCta(m,c)||(m.fecha||'').slice(0,10)<corte)return;if(m.tipo==='entrada')ei+=m.importe;else es+=m.importe});
+        var act=ini===null?null:ini+ei-es;if(ini===null){comp=false;faltan++}else{st.ini+=ini;st.act+=act}st.ei+=ei;st.es+=es;
+        var pres=c.ef?(selMet==='Efectivo'&&!sel):(sel===c.banco);
+        filas+='<tr class="bfila'+(pres?' sel':'')+'" data-cta="'+esc(claveCta(c))+'" tabindex="0"><td>'+esc(c.n)+'</td><td>'+(mon==='USD'?'Dólares':'Soles')+'</td>'
+          +'<td class="r num">'+(ini===null?'<span class="muted">—</span>':esc(fmt(ini,mon)))+'</td>'
+          +'<td class="r num in">'+esc(fmt(ei,mon))+'</td><td class="r num out">'+esc(fmt(es,mon))+'</td>'
+          +'<td class="r num fuerte'+(act!==null&&act<0?' out':'')+'">'+(act===null?'<span class="muted falta">Falta saldo inicial</span>':esc(fmt(act,mon)))+'</td></tr>';
+      });
+      filas+='<tr class="bsub"><td colspan="2">Total '+(mon==='USD'?'dólares':'soles')+'</td><td class="r num">'+(comp?esc(fmt(st.ini,mon)):'<span class="muted">—</span>')+'</td><td class="r num in">'+esc(fmt(st.ei,mon))+'</td><td class="r num out">'+esc(fmt(st.es,mon))+'</td><td class="r num fuerte">'+(comp?esc(fmt(st.act,mon)):'<span class="muted">—</span>')+'</td></tr>';
     });
-    var hayIni=faltan<cuentas().length;
-    $('bancosNota').textContent=(hayIni?'Saldos desde el corte del '+dmy(corte)+'. ':'Aún no hay saldos iniciales: se muestra lo movido desde el '+dmy(corte)+'. ')+'Entradas y salidas según filtros.';
-    var html=['PEN','USD'].map(function(mon){
-      var g=grupos[mon],tot=0,comp=true;g.forEach(function(x){if(x.saldo===null)comp=false;else tot+=x.saldo});
-      var head='<div class="gh"><div class="n">'+(mon==='USD'?'Dólares':'Soles')+'</div>'+(comp?'<div class="t num">'+esc(fmt(tot,mon))+'</div><div class="s">Total '+(mon==='PEN'?'bancos y efectivo':'bancos')+'</div>':'<div class="s">'+(hayIni?'Faltan saldos iniciales':'Sin saldo inicial')+'</div>')+'</div>';
-      var cards=g.map(function(x){
-        var c=x.c,pres=c.ef?(selMet==='Efectivo'&&!sel):(sel===c.banco),tieneSaldo=x.saldo!==null,val=tieneSaldo?x.saldo:x.mov;
-        var tm=x.ei+x.es,pi=tm?Math.round(x.ei/tm*100):0;
-        return '<button type="button" class="bcard'+(tieneSaldo&&x.saldo<0?' neg':'')+'" data-cta="'+esc(claveCta(c))+'" aria-pressed="'+pres+'">'
-          +'<div class="n"><span>'+esc(c.n)+'</span><span class="mon">'+(mon==='USD'?'US$':'S/')+'</span></div>'
-          +'<div class="v num">'+esc(fmt(val,mon))+'</div>'
-          +'<div class="lbl">'+(tieneSaldo?'Saldo actual':'Movido desde el '+dmy(corte))+'</div>'
-          +'<div class="mv"><span><small>Entradas</small><span class="in num">'+esc(fmt(x.ei,mon))+'</span></span><span><small>Salidas</small><span class="out num">'+esc(fmt(x.es,mon))+'</span></span></div>'
-          +(tm?'<div class="barra" aria-hidden="true"><i style="width:'+pi+'%;background:var(--in)"></i><i style="width:'+(100-pi)+'%;background:var(--out)"></i></div>':'<div class="barra" aria-hidden="true"></div>')
-          +(!tieneSaldo&&esAdmin?'<div class="falta">Falta saldo inicial (Ajustes)</div>':'')
-          +'</button>';
-      }).join('');
-      return '<div class="bgrupo"><div class="gh">'+head.replace(/^<div class="gh">/,'')+'<div class="bcards">'+cards+'</div></div>';
-    }).join('');
-    /* movimientos anteriores sin banco */
-    var sb=0,sbi=0,sbs=0;movs.forEach(function(m){if(m.anulado||neutro(m)||m.banco||m.metodo==='Efectivo'||!enRango(m))return;sb++;if(m.tipo==='entrada')sbi+=m.importe;else sbs+=m.importe});
-    if(sb)html+='<div class="bgrupo"><div class="gh"><div class="n">Sin banco</div><div class="s">Registros anteriores al cambio</div></div><div class="bcards"><button type="button" class="bcard gris" data-cta="__sin" aria-pressed="'+(sel==='__sin')+'"><div class="n"><span>'+sb+' movimientos</span><span class="mon">S/</span></div><div class="mv"><span><small>Entradas</small><span class="in num">'+esc(fmt(sbi,'PEN'))+'</span></span><span><small>Salidas</small><span class="out num">'+esc(fmt(sbs,'PEN'))+'</span></span></div><div class="lbl" style="margin-top:4px">Según filtros. No suman al saldo por banco.</div></button></div></div>';
-    $('bancosGrid').innerHTML=html;
+    var sb=0;movs.forEach(function(m){if(!m.anulado&&!neutro(m)&&!m.banco&&m.metodo!=='Efectivo')sb++});
+    $('bancosNota').textContent='Desde el corte del '+dmy(corte)+': saldo inicial + entradas − salidas = saldo actual. Toca una fila para filtrar.';
+    $('bancosGrid').innerHTML='<div class="tablewrap"><table class="btabla"><thead><tr><th>Cuenta</th><th>Moneda</th><th class="r">Saldo inicial<br><span class="sub">al '+dmy(corte)+'</span></th><th class="r">Entradas</th><th class="r">Salidas</th><th class="r">Saldo actual</th></tr></thead><tbody>'+filas+'</tbody></table></div>'
+      +((faltan&&esAdmin)?'<div class="hint" style="margin:6px 0 0">Los saldos iniciales se cargan en Ajustes → Saldo inicial por banco.</div>':'')
+      +(sb?'<div class="hint" style="margin:4px 0 0">'+sb+' movimientos anteriores al cambio no tienen banco y no se incluyen en este cuadro.</div>':'');
   }
+  $('bancosGrid').addEventListener('keydown',function(e){if((e.key==='Enter'||e.key===' ')&&e.target.closest('[data-cta]')){e.preventDefault();e.target.click()}});
   $('bancosGrid').addEventListener('click',function(e){
     var b=e.target.closest('[data-cta]');if(!b)return;var k=b.getAttribute('data-cta');
     if(k==='__sin'){$('gBanco').value=$('gBanco').value==='__sin'?'':'__sin';$('gMetodo').value=''}
