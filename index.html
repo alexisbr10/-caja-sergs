@@ -367,7 +367,6 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 
   <!-- ===== Movimientos ===== -->
   <div id="v-movimientos" class="wrap" style="gap:14px">
-    <div class="banner bajo" id="bannerBajo" hidden></div>
     <section class="saldos" aria-label="Resumen de caja">
       <div class="card" id="cSaldo">
         <div class="k">Saldo en caja <span id="saldoCajaLbl"></span></div>
@@ -392,10 +391,6 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       <div class="bancos" id="bancosGrid"></div>
     </section>
 
-    <section aria-label="Saldo por caja" id="secCajas">
-      <div class="k" style="margin-bottom:6px">Saldo por caja</div>
-      <div class="cajas" id="cajasStrip"></div>
-    </section>
 
     <div class="cols">
       <section class="card" id="panelReg" aria-label="Registrar movimiento">
@@ -647,12 +642,6 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       <p class="hint" style="margin:6px 0 0">Para saber cuánto ingresa y cuánto se gasta en cada obra.</p>
       <div class="chipsedit" id="obraLista"></div>
       <form class="addrow" id="obraForm" autocomplete="off"><input id="obraNueva" maxlength="40" placeholder="Nueva obra o proyecto" required><button class="btn" type="submit">Agregar</button></form>
-    </section>
-    <section class="card">
-      <h2>Aviso de saldo bajo</h2>
-      <p class="hint" style="margin:6px 0 0">Escribe el saldo mínimo de cada caja, en soles. Si baja de ese monto, la caja se marca en rojo y se avisa al registrar una salida. Déjalo vacío si no quieres aviso.</p>
-      <div id="minLista" style="margin-top:8px"></div>
-      <div class="btnrow" style="margin-top:8px"><button class="btn" type="button" id="minGuardar">Guardar mínimos</button></div>
     </section>
     <section class="card" id="cardSaldoIni">
       <h2>Saldo inicial por banco</h2>
@@ -911,6 +900,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
 
   /* ---------- aviso de saldo bajo ---------- */
   function chequeoBajo(caja,moneda,importe){
+    return null; /* desactivado: el control de saldo ahora es por banco */
     if(moneda!=='PEN'||!verSaldo)return null;
     var cs=saldoCajas(),s=(cs[caja]&&cs[caja].PEN)||0,q=Math.round((s-importe)*100)/100,min=minimoDe(caja);
     if(q<0)return 'Con esta salida la caja '+caja+' quedaría en negativo ('+fmt(q,'PEN')+').';
@@ -1023,8 +1013,8 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   function renderMovs(){
     var lista=filtrados(), base=totales(filtroBase()), caja=$('gCaja').value;
     var vs=verSaldo;
-    $('cSal').hidden=esDoc;$('btnPdf').parentNode.hidden=esDoc;$('bannerBajo').hidden=true;
-    $('cSaldo').hidden=!vs;$('cEnt').hidden=!vs;$('secCajas').hidden=!vs;$('secBancos').hidden=!vs;if(vs)renderBancos();
+    $('cSal').hidden=esDoc;$('btnPdf').parentNode.hidden=esDoc;
+    $('cSaldo').hidden=!vs;$('cEnt').hidden=!vs;$('secBancos').hidden=!vs;if(vs)renderBancos();
     $('totOut').textContent=fmt(base.PEN.s,'PEN');
     var bajas=[];
     if(vs){
@@ -1039,16 +1029,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       if(tb!==null){var tu=totalBancos('USD');
         $('saldoCajaLbl').textContent='· bancos y efectivo';$('saldoPEN').textContent=fmt(tb,'PEN');
         $('saldoUSD').hidden=false;$('saldoUSD').textContent=(tu!==null?'Dólares: '+fmt(tu,'USD')+' · ':'')+'Según todos los registros: '+fmt(tot.PEN,'PEN');}
-      $('cajasStrip').innerHTML=Object.keys(cs).sort().map(function(c){
-        var u=cs[c].USD?'<div class="who num">'+esc(fmt(cs[c].USD,'USD'))+'</div>':'';
-        var min=minimoDe(c),bajo=cs[c].PEN<0||(min!==null&&cs[c].PEN<min);
-        if(bajo)bajas.push(c+' ('+fmt(cs[c].PEN,'PEN')+(min!==null?', mínimo '+fmt(min,'PEN'):'')+')');
-        var al=bajo?'<div class="alerta">'+(cs[c].PEN<0?'Saldo negativo':'Saldo bajo')+'</div>':'';
-        return '<button class="cajachip'+(bajo?' bajo':'')+'" type="button" data-caja="'+esc(c)+'" aria-pressed="'+(caja===c)+'"><div class="n">'+esc(c)+'</div><div class="v num">'+esc(fmt(cs[c].PEN,'PEN'))+'</div>'+u+al+'</button>';
-      }).join('');
     }
-    $('bannerBajo').hidden=!bajas.length;
-    if(bajas.length)$('bannerBajo').textContent='Atención, saldo bajo en: '+bajas.join(' · ');
 
     $('vacio').hidden=lista.length>0;
     $('filas').innerHTML=lista.map(filaHTML).join('');
@@ -1057,10 +1038,6 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       :'<tr><td colspan="3">Total de gastos de la lista (S/)</td><td></td><td class="r num out">'+fmt(t.PEN.s,'PEN')+'</td><td></td></tr>'):'';
     if(editId){var ta=$('cEdit');if(ta&&document.activeElement!==ta){ta.focus();ta.setSelectionRange(ta.value.length,ta.value.length)}}
   }
-  $('cajasStrip').addEventListener('click',function(e){
-    var b=e.target.closest('[data-caja]');if(!b)return;
-    var c=b.getAttribute('data-caja');$('gCaja').value=$('gCaja').value===c?'':c;render();
-  });
 
   function badge(m){
     if(m.traspaso)return '<span class="badge tr">Traspaso</span>';
@@ -1604,7 +1581,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       $('siLista').innerHTML=cuentas().map(function(c){var v=saldoIniDe(c),id='si_'+slug(claveCta(c));
         return '<div class="minrow"><label for="'+id+'">'+esc(c.n)+' · '+(c.m==='USD'?'US$':'S/')+'</label><input id="'+id+'" data-saldoini="'+esc(claveCta(c))+'" type="number" inputmode="decimal" step="0.01" placeholder="Sin saldo inicial" value="'+(v===null?'':v)+'"></div>'}).join('');
     }
-    if($('minLista').contains(document.activeElement))return;
+    if(!$('minLista'))return;
     $('minLista').innerHTML=cajasConocidas().map(function(c){
       var v=minimoDe(c);
       return '<div class="minrow"><label for="mn_'+esc(slug(c))+'">'+esc(c)+'</label><input id="mn_'+esc(slug(c))+'" data-minimo="'+esc(c)+'" type="number" inputmode="decimal" min="0" step="0.01" placeholder="Sin aviso" value="'+(v===null?'':v)+'"></div>';
@@ -1623,7 +1600,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     var q=e.target.getAttribute&&e.target.getAttribute('data-quitar');
     if(q&&db)db.doc('catalogos/'+q).delete().then(function(){setMsg($('ajMsg'),'Quitado.')}).catch(function(){setMsg($('ajMsg'),'No se pudo quitar.',true)});
   });
-  $('minGuardar').addEventListener('click',function(){
+  if($('minGuardar'))$('minGuardar').addEventListener('click',function(){
     if(!db)return;var b=this;b.disabled=true;
     var ps=[];document.querySelectorAll('[data-minimo]').forEach(function(i){
       var caja=i.getAttribute('data-minimo'),raw=i.value.trim(),id='minimo-'+slug(caja),ex=minimoDe(caja)!==null;
