@@ -171,6 +171,28 @@ details.card>summary{cursor:pointer;font-weight:600}
 .dtable{overflow-x:auto}
 .dtable table{min-width:480px;font-size:12.5px}
 .note{font-size:12px;color:var(--muted)}
+.bancos{display:grid;gap:10px}
+.bgrupo{display:grid;grid-template-columns:160px 1fr;gap:10px;align-items:stretch}
+.bgrupo .gh{display:flex;flex-direction:column;justify-content:center;border-right:1px solid var(--line);padding-right:10px}
+.bgrupo .gh .n{font-size:12.5px;font-weight:600}
+.bgrupo .gh .t{font-size:16px;margin-top:2px;white-space:nowrap}
+.bgrupo .gh .s{font-size:11px;color:var(--muted)}
+.bcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px}
+.bcard{text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;cursor:pointer;color:var(--fg)}
+.bcard[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.bcard .n{display:flex;justify-content:space-between;gap:6px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.bcard .n .mon{font-weight:500;font-size:11px;border:1px solid var(--line);border-radius:99px;padding:0 7px}
+.bcard .v{font-size:19px;margin-top:3px}
+.bcard .lbl{font-size:11px;color:var(--muted)}
+.bcard .mv{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:6px;font-size:11.5px;white-space:nowrap}
+.bcard .mv small{display:block;font-size:10.5px;color:var(--muted);font-family:inherit}
+.bcard .mv>span:last-child{text-align:right}
+.bcard .barra{display:flex;height:4px;border-radius:2px;overflow:hidden;background:var(--line);margin-top:5px;gap:2px}
+.bcard .barra i{display:block;height:100%}
+.bcard.neg .v{color:var(--out)}
+.bcard.gris{background:transparent;border-style:dashed}
+.bcard .falta{font-size:11px;color:var(--muted);margin-top:4px;font-style:italic}
+@media (max-width:600px){.bgrupo{grid-template-columns:1fr}.bgrupo .gh{border-right:0;border-bottom:1px solid var(--line);padding:0 0 6px}}
 .cajachip.bajo{border-color:var(--out);background:var(--out-bg)}
 .cajachip .alerta{font-size:11px;color:var(--out);font-weight:600;margin-top:2px}
 .tag.cat{background:var(--in-bg);color:var(--in)} .tag.obra{background:var(--tr-bg);color:var(--tr)} .tag.cerr{background:var(--aj-bg);color:var(--aj)}
@@ -367,6 +389,14 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
         <div class="k">Salidas <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:400">(según filtros)</span></div>
         <div class="mid num out" id="totOut">S/ 0.00</div>
       </div>
+    </section>
+
+    <section class="card" aria-label="Control por banco y moneda" id="secBancos">
+      <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:baseline;margin-bottom:10px">
+        <h2 style="margin:0">Control por banco y moneda</h2>
+        <span class="hint" id="bancosNota" style="margin:0"></span>
+      </div>
+      <div class="bancos" id="bancosGrid"></div>
     </section>
 
     <section aria-label="Saldo por caja" id="secCajas">
@@ -631,6 +661,13 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       <div id="minLista" style="margin-top:8px"></div>
       <div class="btnrow" style="margin-top:8px"><button class="btn" type="button" id="minGuardar">Guardar mínimos</button></div>
     </section>
+    <section class="card" id="cardSaldoIni">
+      <h2>Saldo inicial por banco</h2>
+      <p class="hint" style="margin:6px 0 0">Escribe el saldo de cada cuenta según su estado de cuenta, al inicio del día de corte. Desde esa fecha, la app suma las entradas y resta las salidas registradas con ese banco para mostrar el saldo de cada cuenta. Déjalo vacío si aún no lo tienes.</p>
+      <div class="minrow" style="margin-top:10px"><label for="siCorte">Fecha de corte</label><input id="siCorte" type="date"></div>
+      <div id="siLista"></div>
+      <div class="btnrow" style="margin-top:8px"><button class="btn" type="button" id="siGuardar">Guardar saldos iniciales</button></div>
+    </section>
     <div class="msg" id="ajMsg" role="status"></div>
   </div>
 
@@ -772,6 +809,58 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     if(todos)movs.forEach(function(m){if(m[tipo])s[m[tipo]]=1});
     return Object.keys(s).sort(function(a,b){return a.localeCompare(b,'es')});
   }
+  /* ---------- control por banco y moneda ---------- */
+  var CORTE_DEF='2026-12-22';
+  function cuentas(){return BANCOS.map(function(b){return {banco:b.n,m:b.m,n:b.n}}).concat([{banco:'',m:'PEN',n:'Efectivo',ef:true}])}
+  function claveCta(c){return (c.ef?'Efectivo':c.banco)+'|'+c.m}
+  function saldoIniDe(c){var x=catalogos.find(function(k){return k.tipo==='saldo_banco'&&String(k.nombre).split('|').slice(0,2).join('|')===claveCta(c)});return x&&x.valor!=null?Number(x.valor):null}
+  function corteBancos(){var x=catalogos.find(function(k){return k.tipo==='saldo_banco'});var f=x&&String(x.nombre).split('|')[2];return f||CORTE_DEF}
+  function esDeCta(m,c){if(m.anulado||neutro(m))return false;if((m.moneda==='USD'?'USD':'PEN')!==c.m)return false;return c.ef?(!m.banco&&m.metodo==='Efectivo'):m.banco===c.banco}
+  function totalBancos(mon){var corte=corteBancos(),t=0,ok=true;cuentas().forEach(function(c){if(c.m!==mon)return;var ini=saldoIniDe(c);if(ini===null){ok=false;return}
+      t+=ini;movs.forEach(function(m){if(esDeCta(m,c)&&(m.fecha||'').slice(0,10)>=corte)t+=m.tipo==='entrada'?m.importe:-m.importe})});return ok?t:null}
+  function renderBancos(){
+    var corte=corteBancos(),d=$('gDesde').value,h=$('gHasta').value,caja=$('gCaja').value,sel=$('gBanco').value,selMet=$('gMetodo').value;
+    var enRango=function(m){var f=(m.fecha||'').slice(0,10);return (!d||f>=d)&&(!h||f<=h)&&(!caja||m.caja===caja)};
+    var grupos={PEN:[],USD:[]},faltan=0;
+    cuentas().forEach(function(c){
+      var ini=saldoIniDe(c),mov=0,ei=0,es=0;
+      movs.forEach(function(m){if(!esDeCta(m,c))return;var v=m.tipo==='entrada'?m.importe:-m.importe;
+        if((m.fecha||'').slice(0,10)>=corte)mov+=v;if(enRango(m)){if(v>0)ei+=v;else es-=v}});
+      if(ini===null)faltan++;
+      grupos[c.m].push({c:c,ini:ini,saldo:ini===null?null:ini+mov,mov:mov,ei:ei,es:es});
+    });
+    var hayIni=faltan<cuentas().length;
+    $('bancosNota').textContent=(hayIni?'Saldos desde el corte del '+dmy(corte)+'. ':'Aún no hay saldos iniciales: se muestra lo movido desde el '+dmy(corte)+'. ')+'Entradas y salidas según filtros.';
+    var html=['PEN','USD'].map(function(mon){
+      var g=grupos[mon],tot=0,comp=true;g.forEach(function(x){if(x.saldo===null)comp=false;else tot+=x.saldo});
+      var head='<div class="gh"><div class="n">'+(mon==='USD'?'Dólares':'Soles')+'</div>'+(comp?'<div class="t num">'+esc(fmt(tot,mon))+'</div><div class="s">Total '+(mon==='PEN'?'bancos y efectivo':'bancos')+'</div>':'<div class="s">'+(hayIni?'Faltan saldos iniciales':'Sin saldo inicial')+'</div>')+'</div>';
+      var cards=g.map(function(x){
+        var c=x.c,pres=c.ef?(selMet==='Efectivo'&&!sel):(sel===c.banco),tieneSaldo=x.saldo!==null,val=tieneSaldo?x.saldo:x.mov;
+        var tm=x.ei+x.es,pi=tm?Math.round(x.ei/tm*100):0;
+        return '<button type="button" class="bcard'+(tieneSaldo&&x.saldo<0?' neg':'')+'" data-cta="'+esc(claveCta(c))+'" aria-pressed="'+pres+'">'
+          +'<div class="n"><span>'+esc(c.n)+'</span><span class="mon">'+(mon==='USD'?'US$':'S/')+'</span></div>'
+          +'<div class="v num">'+esc(fmt(val,mon))+'</div>'
+          +'<div class="lbl">'+(tieneSaldo?'Saldo actual':'Movido desde el '+dmy(corte))+'</div>'
+          +'<div class="mv"><span><small>Entradas</small><span class="in num">'+esc(fmt(x.ei,mon))+'</span></span><span><small>Salidas</small><span class="out num">'+esc(fmt(x.es,mon))+'</span></span></div>'
+          +(tm?'<div class="barra" aria-hidden="true"><i style="width:'+pi+'%;background:var(--in)"></i><i style="width:'+(100-pi)+'%;background:var(--out)"></i></div>':'<div class="barra" aria-hidden="true"></div>')
+          +(!tieneSaldo&&esAdmin?'<div class="falta">Falta saldo inicial (Ajustes)</div>':'')
+          +'</button>';
+      }).join('');
+      return '<div class="bgrupo"><div class="gh">'+head.replace(/^<div class="gh">/,'')+'<div class="bcards">'+cards+'</div></div>';
+    }).join('');
+    /* movimientos anteriores sin banco */
+    var sb=0,sbi=0,sbs=0;movs.forEach(function(m){if(m.anulado||neutro(m)||m.banco||m.metodo==='Efectivo'||!enRango(m))return;sb++;if(m.tipo==='entrada')sbi+=m.importe;else sbs+=m.importe});
+    if(sb)html+='<div class="bgrupo"><div class="gh"><div class="n">Sin banco</div><div class="s">Registros anteriores al cambio</div></div><div class="bcards"><button type="button" class="bcard gris" data-cta="__sin" aria-pressed="'+(sel==='__sin')+'"><div class="n"><span>'+sb+' movimientos</span><span class="mon">S/</span></div><div class="mv"><span><small>Entradas</small><span class="in num">'+esc(fmt(sbi,'PEN'))+'</span></span><span><small>Salidas</small><span class="out num">'+esc(fmt(sbs,'PEN'))+'</span></span></div><div class="lbl" style="margin-top:4px">Según filtros. No suman al saldo por banco.</div></button></div></div>';
+    $('bancosGrid').innerHTML=html;
+  }
+  $('bancosGrid').addEventListener('click',function(e){
+    var b=e.target.closest('[data-cta]');if(!b)return;var k=b.getAttribute('data-cta');
+    if(k==='__sin'){$('gBanco').value=$('gBanco').value==='__sin'?'':'__sin';$('gMetodo').value=''}
+    else{var p=k.split('|');if(p[0]==='Efectivo'){var on=$('gMetodo').value==='Efectivo'&&!$('gBanco').value;$('gMetodo').value=on?'':'Efectivo';$('gBanco').value=''}
+      else{$('gBanco').value=$('gBanco').value===p[0]?'':p[0];$('gMetodo').value=''}}
+    render();
+  });
+
   function minimoDe(caja){
     var c=catalogos.find(function(x){return x.tipo==='minimo'&&x.nombre===caja});
     return c&&c.valor!=null&&c.valor!==''?Number(c.valor):null;
@@ -954,7 +1043,7 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
     var lista=filtrados(), base=totales(filtroBase()), caja=$('gCaja').value;
     var vs=verSaldo;
     $('cSal').hidden=esDoc;$('btnPdf').parentNode.hidden=esDoc;$('bannerBajo').hidden=true;
-    $('cSaldo').hidden=!vs;$('cEnt').hidden=!vs;$('secCajas').hidden=!vs;
+    $('cSaldo').hidden=!vs;$('cEnt').hidden=!vs;$('secCajas').hidden=!vs;$('secBancos').hidden=!vs;if(vs)renderBancos();
     $('totOut').textContent=fmt(base.PEN.s,'PEN');
     var bajas=[];
     if(vs){
@@ -964,6 +1053,11 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       $('saldoPEN').textContent=fmt(tot.PEN,'PEN');
       $('totIn').textContent=fmt(base.PEN.i,'PEN');
       $('saldoUSD').hidden=!tot.USD; if(tot.USD)$('saldoUSD').textContent='Dólares: '+fmt(tot.USD,'USD');
+      /* con saldos iniciales por banco, el saldo principal es el real de bancos y efectivo */
+      var tb=caja?null:totalBancos('PEN');
+      if(tb!==null){var tu=totalBancos('USD');
+        $('saldoCajaLbl').textContent='· bancos y efectivo';$('saldoPEN').textContent=fmt(tb,'PEN');
+        $('saldoUSD').hidden=false;$('saldoUSD').textContent=(tu!==null?'Dólares: '+fmt(tu,'USD')+' · ':'')+'Según todos los registros: '+fmt(tot.PEN,'PEN');}
       $('cajasStrip').innerHTML=Object.keys(cs).sort().map(function(c){
         var u=cs[c].USD?'<div class="who num">'+esc(fmt(cs[c].USD,'USD'))+'</div>':'';
         var min=minimoDe(c),bajo=cs[c].PEN<0||(min!==null&&cs[c].PEN<min);
@@ -1523,6 +1617,12 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
   }
   function renderAjustes(){
     chipsCat('categoria','catLista');chipsCat('obra','obraLista');
+    $('cardSaldoIni').hidden=!esAdmin;
+    if(esAdmin&&!$('cardSaldoIni').contains(document.activeElement)){
+      $('siCorte').value=corteBancos();
+      $('siLista').innerHTML=cuentas().map(function(c){var v=saldoIniDe(c),id='si_'+slug(claveCta(c));
+        return '<div class="minrow"><label for="'+id+'">'+esc(c.n)+' · '+(c.m==='USD'?'US$':'S/')+'</label><input id="'+id+'" data-saldoini="'+esc(claveCta(c))+'" type="number" inputmode="decimal" step="0.01" placeholder="Sin saldo inicial" value="'+(v===null?'':v)+'"></div>'}).join('');
+    }
     if($('minLista').contains(document.activeElement))return;
     $('minLista').innerHTML=cajasConocidas().map(function(c){
       var v=minimoDe(c);
@@ -1550,6 +1650,18 @@ dialog::backdrop{background:rgba(10,14,20,.55)}
       else{var v=parseFloat(raw);if(v>=0)ps.push(db.doc('catalogos/'+id).set({tipo:'minimo',nombre:caja,valor:Math.round(v*100)/100,creado:Date.now()}))}
     });
     Promise.all(ps).then(function(){setMsg($('ajMsg'),'Mínimos guardados.')}).catch(function(){setMsg($('ajMsg'),'No se pudo guardar.',true)}).then(function(){b.disabled=false});
+  });
+
+  $('siGuardar').addEventListener('click',function(){
+    if(!db||!esAdmin)return;var b=this,corte=$('siCorte').value;
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(corte)){setMsg($('ajMsg'),'Elige la fecha de corte.',true);return}
+    b.disabled=true;var ps=[];
+    document.querySelectorAll('[data-saldoini]').forEach(function(i){
+      var k=i.getAttribute('data-saldoini'),raw=i.value.trim(),id='saldo-banco-'+slug(k),ex=catalogos.some(function(x){return x.id===id});
+      if(raw===''){if(ex)ps.push(db.doc('catalogos/'+id).delete())}
+      else{var v=parseFloat(raw);if(!isNaN(v))ps.push(db.doc('catalogos/'+id).set({tipo:'saldo_banco',nombre:k+'|'+corte,valor:Math.round(v*100)/100,creado:Date.now()}))}
+    });
+    Promise.all(ps).then(function(){setMsg($('ajMsg'),'Saldos iniciales guardados.')}).catch(function(){setMsg($('ajMsg'),'No se pudo guardar.',true)}).then(function(){b.disabled=false});
   });
 
   function suscribirExtra(){
